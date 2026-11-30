@@ -1,0 +1,5 @@
+.env*
+!.env.example
+private-profile.json
+*.tsbuildinfo
+coverage/
