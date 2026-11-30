@@ -40,7 +40,9 @@ test("Build Next.js · accès privé, session et exports HTTP",async(t)=>{
   assert.equal((await post("/api/submit",{})).status,401);
   assert.equal((await post("/api/export",{})).status,401);
   assert.equal((await post("/api/session",new URLSearchParams({password}),"","https://external.example")).status,403);
-  const accessPage=await (await get("/acces?retour=formulaire")).text();
+  const accessResponse=await get("/acces?retour=formulaire");
+  assert.equal(accessResponse.headers.get("referrer-policy"),"same-origin");
+  const accessPage=await accessResponse.text();
   assert.doesNotMatch(accessPage,/name="password"/);
   assert.match((await post("/api/session",new URLSearchParams({password}))).headers.get("location")??"",/etat=refuse/);
   const login=await post("/api/session",new URLSearchParams({accessLink,retour:"formulaire"}));
