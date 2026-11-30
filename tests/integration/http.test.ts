@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { blankAudit } from "../../src/lib/fields";
 
@@ -11,11 +11,12 @@ test("Build Next.js · accès privé, session et exports HTTP",async(t)=>{
   const port=(listener.address() as {port:number}).port;
   await new Promise<void>((resolve,reject)=>listener.close(error=>error?reject(error):resolve()));
   const password=randomBytes(32).toString("base64url"), secret=randomBytes(48).toString("base64url");
+  const accessLink=randomBytes(32).toString("base64url");
   const profile=blankAudit();
   const marker="ADRESSE-DE-TEST-STRICTEMENT-PRIVEE";
   profile.data.address={value:marker,status:"confirmée"};
   const server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port",String(port)],{
-    env:{...process.env,NEXT_TELEMETRY_DISABLED:"1",AUDIT_PASSWORD:password,SESSION_SECRET:secret,WEB3FORMS_ACCESS_KEY:"",
+    env:{...process.env,NEXT_TELEMETRY_DISABLED:"1",AUDIT_PASSWORD:password,AUDIT_LINK_TOKEN_SHA256:createHash("sha256").update(accessLink).digest("hex"),SESSION_SECRET:secret,WEB3FORMS_ACCESS_KEY:"",
       VERCEL:"",UPSTASH_REDIS_REST_TOKEN:"",UPSTASH_REDIS_REST_URL:"",HONFLEUR_PROFILE_B64:Buffer.from(JSON.stringify(profile)).toString("base64")},
     stdio:"ignore",
   });
@@ -39,7 +40,10 @@ test("Build Next.js · accès privé, session et exports HTTP",async(t)=>{
   assert.equal((await post("/api/submit",{})).status,401);
   assert.equal((await post("/api/export",{})).status,401);
   assert.equal((await post("/api/session",new URLSearchParams({password}),"","https://external.example")).status,403);
-  const login=await post("/api/session",new URLSearchParams({password,retour:"formulaire"}));
+  const accessPage=await (await get("/acces?retour=formulaire")).text();
+  assert.doesNotMatch(accessPage,/name="password"/);
+  assert.match((await post("/api/session",new URLSearchParams({password}))).headers.get("location")??"",/etat=refuse/);
+  const login=await post("/api/session",new URLSearchParams({accessLink,retour:"formulaire"}));
   assert.equal(login.headers.get("location"),"/#property");
   assert.equal(login.status,303);
   const responseCookie=login.headers.get("set-cookie")!;

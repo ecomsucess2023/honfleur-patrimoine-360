@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { allow, authenticated, privateHeaders } from "@/lib/server";
-import { configured, createSession, equalSecret, sameOrigin, sessionName, sessionSeconds } from "@/lib/session";
+import { auditCredentialMatches, configured, createSession, usesPrivateLink, sameOrigin, sessionName, sessionSeconds } from "@/lib/session";
 
 export async function GET() {
   return new NextResponse(null,{status:await authenticated()?204:401,headers:privateHeaders});
@@ -25,8 +25,8 @@ export async function POST(request:NextRequest) {
   try {
     if(!await allow(id,8,"login")) return back("limite");
   } catch { return back("configuration"); }
-  const password=form?.get("password");
-  if(typeof password!=="string"||password.length>256||!equalSecret(password,process.env.AUDIT_PASSWORD!)) return back("refuse");
+  const credential=form?.get(usesPrivateLink()?"accessLink":"password");
+  if(!auditCredentialMatches(credential)) return back("refuse");
   const response=redirect(formReturn?"/#property":"/");
   response.cookies.set(sessionName,createSession(process.env.SESSION_SECRET!),{...cookieOptions,maxAge:sessionSeconds});
   return response;

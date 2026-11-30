@@ -6,8 +6,22 @@ const digest=(value:string)=>createHash("sha256").update(value).digest();
 export const equalSecret=(a:string,b:string)=>timingSafeEqual(digest(a),digest(b));
 const sign=(value:string,secret:string)=>createHmac("sha256",secret).update(value).digest("base64url");
 
+export function usesPrivateLink() {
+  return Boolean(process.env.AUDIT_LINK_TOKEN_SHA256);
+}
 export function configured() {
-  return (process.env.AUDIT_PASSWORD?.length??0)>=24 && (process.env.SESSION_SECRET?.length??0)>=32;
+  const secretConfigured=(process.env.SESSION_SECRET?.length??0)>=32;
+  return secretConfigured && (usesPrivateLink()
+    ? /^[a-f0-9]{64}$/.test(process.env.AUDIT_LINK_TOKEN_SHA256??"")
+    : (process.env.AUDIT_PASSWORD?.length??0)>=24);
+}
+export function auditCredentialMatches(input:unknown) {
+  if(!configured()||typeof input!=="string") return false;
+  if(usesPrivateLink()) {
+    return /^[A-Za-z0-9_-]{43}$/.test(input)&&
+      equalSecret(digest(input).toString("hex"),process.env.AUDIT_LINK_TOKEN_SHA256!);
+  }
+  return input.length<=256&&equalSecret(input,process.env.AUDIT_PASSWORD!);
 }
 export function createSession(secret:string, now=Date.now()) {
   const body=Math.floor(now/1000+sessionSeconds)+"."+randomBytes(24).toString("base64url");

@@ -27,12 +27,15 @@ Ouvrez `http://localhost:3000` et utilisez la valeur `AUDIT_PASSWORD` de `.env.l
 
 | Variable | Contenu |
 | --- | --- |
-| `AUDIT_PASSWORD` | Code aléatoire unique de 24 caractères minimum. |
+| `AUDIT_PASSWORD` | Code aléatoire unique de 24 caractères minimum en mode mot de passe. |
+| `AUDIT_LINK_TOKEN_SHA256` | Empreinte SHA-256 d’un jeton aléatoire de 32 octets encodé en base64url. Prioritaire sur le mot de passe. |
 | `SESSION_SECRET` | Secret aléatoire indépendant de 32 caractères minimum. Une rotation invalide les sessions. |
 | `HONFLEUR_PROFILE_B64` | Profil privé encodé en Base64. Générez la valeur avec `node scripts/profile.mjs /chemin/prive/private-profile.json`, dans un terminal privé. Base64 est un encodage, à traiter comme du texte privé. |
 | `UPSTASH_REDIS_REST_URL` | URL REST Upstash. |
 | `UPSTASH_REDIS_REST_TOKEN` | Jeton REST Upstash. |
 | `WEB3FORMS_ACCESS_KEY` | Clé Web3Forms fournie dans le cahier des charges. Facultative pour les simulations. Configurez-la seulement là où l’envoi est souhaité. |
+
+En mode lien privé, le formulaire s’ouvre depuis `/acces?retour=formulaire#ouvrir=JETON`. Gardez le lien pour vous. Enregistrez uniquement l’empreinte du jeton dans Vercel. Le jeton reste dans le fragment de l’adresse jusqu’au chargement de la page, puis il est retiré de l’adresse et transmis au serveur par POST sécurisé. Pour révoquer un lien, changez son empreinte et redéployez. Pour révoquer les sessions existantes, changez également `SESSION_SECRET`.
 
 Le récapitulatif repose sur les champs structurés saisis et sur les calculs recalculés côté serveur. Après aperçu et consentement, Web3Forms reçoit le résumé sous le champ `message`. Aucun document brut n’est joint. Le serveur exige un succès explicite de Web3Forms. En cas de résultat incertain, il réserve le résumé jusqu’à 24 heures pour limiter la réémission. Vérifiez la réception avant de tenter un nouvel envoi. Le projet contient des tests avec un faux transport et exige une configuration réelle pour vérifier l’acheminement dans votre boîte.
 
