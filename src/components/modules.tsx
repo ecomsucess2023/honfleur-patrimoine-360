@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, FileSpreadsheet, FileText, Printer, Send } from "lucide-react";
 import { useFormContext } from "react-hook-form";
-import { docList, documentFields, personal, projection, property, rentals, sale, strategicNames, tax, type Audit } from "@/lib/fields";
-import { datesFor, decision, eur, fmtDate, historyModel, hold, holdType, invest, loanCsv, num, pct, rentalModel, saleModel, str, weightedMarket, type Case } from "@/lib/model";
+import { validAudit, docList, documentFields, personal, projection, property, rentals, sale, strategicNames, tax, type Audit } from "@/lib/fields";
+import { csvAudit, datesFor, decision, eur, fmtDate, historyModel, hold, holdType, invest, loanCsv, num, pct, rentalModel, saleModel, str, weightedMarket, type Case } from "@/lib/model";
 import { rules } from "@/lib/rules";
 import { submissionSummary } from "@/lib/submission";
 import { CaseSelect, DataTable, GrowthChart, Stats } from "./display";
@@ -269,7 +269,7 @@ export function Sources({start=0,end=rules.sources.length}:{start?:number;end?:n
   return <ul className="sources">{rules.sources.slice(start,end).map(([label,url])=><li key={url}><a href={url} target="_blank" rel="noreferrer">{label}</a></li>)}</ul>;
 }
 
-export function Report({audit,initial,scenario,onScenario}:{audit:Audit;initial:Audit;scenario:Case;onScenario:(v:Case)=>void}) {
+export function Report({audit,initial,scenario,onScenario,publicForm=false}:{audit:Audit;initial:Audit;scenario:Case;onScenario:(v:Case)=>void;publicForm?:boolean}) {
   const [consent,setConsent]=useState(false),[preview,setPreview]=useState(false),[pending,setPending]=useState(false),[message,setMessage]=useState(""),[honeypot,setHoneypot]=useState("");
   useEffect(()=>setConsent(false),[audit]);
   const result=saleModel(audit), outcome=decision(audit,scenario);
@@ -278,6 +278,13 @@ export function Report({audit,initial,scenario,onScenario}:{audit:Audit;initial:
   async function exportReport(format:"json"|"csv"|"pdf") {
     setExportError("");
     try {
+      if(publicForm){
+        if(format==="pdf"){window.print();return;}
+        if(!validAudit(audit)) throw Error("Corrigez les champs signalés avant l’export.");
+        const body=format==="csv"?csvAudit(audit):JSON.stringify({audit,version:rules.version,scenario,result,outcome},null,2);
+        download("audit-honfleur."+format,format==="csv"?"text/csv; charset=utf-8":"application/json; charset=utf-8",body);
+        return;
+      }
       if(format==="pdf"){
         const session=await fetch("/api/session",{cache:"no-store"});
         if(session.status!==204) throw Error("Reconnectez-vous pour imprimer le dossier.");
@@ -303,13 +310,13 @@ export function Report({audit,initial,scenario,onScenario}:{audit:Audit;initial:
     finally {setPending(false);}
   }
   return <article className="stack report">
-    <Card className="padded no-print"><div className="panel-heading"><div><h3>Exporter le dossier</h3><p>Les téléchargements sont générés à la demande dans votre session privée.</p></div>
+    <Card className="padded no-print"><div className="panel-heading"><div><h3>Exporter le dossier</h3><p>{publicForm?"Les fichiers sont générés sur cet appareil.":"Les téléchargements sont générés à la demande dans votre session privée."}</p></div>
       <div className="actions"><Button onClick={()=>exportReport("json")}><Download size={16}/>JSON</Button>
       <Button onClick={()=>exportReport("csv")}><Download size={16}/>CSV</Button>
       <Button variant="primary" onClick={()=>exportReport("pdf")}><Printer size={16}/>Imprimer / PDF</Button></div></div>
       {exportError&&<p role="alert" className="notice">{exportError}</p>}
     </Card>
-    <Card className="padded no-print">
+    {!publicForm&&<Card className="padded no-print">
       <div className="panel-heading"><div><h3>Envoyer les réponses et le résumé</h3><p>Consultez le texte transmis au destinataire configuré dans Web3Forms.</p></div>
         <Button onClick={()=>{setPreview(!preview);setConsent(false)}}>{preview?"Masquer le résumé":"Afficher le résumé"}</Button></div>
       {preview&&<><pre className="mail-preview">{submissionSummary(audit,initial,date)}</pre>
@@ -317,7 +324,7 @@ export function Report({audit,initial,scenario,onScenario}:{audit:Audit;initial:
         <input hidden aria-hidden="true" tabIndex={-1} value={honeypot} onChange={e=>setHoneypot(e.target.value)} autoComplete="off"/>
         <Button variant="primary" disabled={!consent||pending} onClick={submit}><Send size={16}/>{pending?"Transmission…":"Transmettre le résumé"}</Button>
       </>}{message&&<p role="status" className="notice">{message}</p>}
-    </Card>
+    </Card>}
     <Card className="padded"><h3>Dossier patrimonial Honfleur · {date}</h3>
       <p>{str(audit.data,"address")} · Surface {num(audit.data,"area")??dash} m² · Acquisition {fmtDate(str(audit.data,"acquired"))} · Crédit constaté {amount(num(audit.data,"debt"),2)}</p>
       <p>Capital avant autres sorties {amount(result?.indicative)}. Recommandation {outcome.recommended===null?"reporter la décision jusqu’à réception des pièces déterminantes":strategicNames[outcome.recommended]}.</p>

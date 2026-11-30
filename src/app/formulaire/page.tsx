@@ -1,7 +1,6 @@
-import { redirect } from "next/navigation";
-import { authenticated } from "@/lib/server";
+import { Dashboard } from "@/components/dashboard";
+import { blankAudit } from "@/lib/fields";
 
-export const dynamic = "force-dynamic";
-export default async function Questionnaire() {
-  redirect(await authenticated() ? "/#property" : "/acces?retour=formulaire");
+export default function Questionnaire() {
+  return <Dashboard initial={blankAudit()} profileMissing={false} publicForm />;
 }

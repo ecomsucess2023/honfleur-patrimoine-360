@@ -23,7 +23,7 @@ Ouvrez `http://localhost:3000` et utilisez la valeur `AUDIT_PASSWORD` de `.env.l
 1. Créez un projet Vercel de type Next.js. Utilisez un dépôt privé ou le déploiement CLI depuis le dossier source. Excluez le profil privé et les fichiers `.env*` réels. Le fichier `.gitignore` couvre ces fichiers.
 2. Configurez les variables **côté serveur**, en Production et éventuellement en Preview si cette instance doit charger le profil. Vercel fournit HTTPS. L’authentification utilise un compte propriétaire unique, des cookies signés HttpOnly/SameSite=Strict, un cookie Secure sur HTTPS et une durée de quatre heures.
 3. Associez un Redis Upstash privé. Sur Vercel, la connexion exige Redis pour la limitation de tentatives. En local, la connexion peut utiliser le compteur en mémoire. Pour l’envoi, Redis est requis dans tous les environnements et conserve uniquement des compteurs et des marqueurs d’envoi.
-4. Lancez le déploiement dans Vercel. Ouvrez le chemin `/formulaire` sur l’URL Vercel pour commencer directement à la première étape après connexion. Vérifiez qu’un navigateur déconnecté arrive sur **Espace privé** avant d’utiliser le projet avec le profil réel.
+4. Lancez le déploiement dans Vercel. Ouvrez la racine du site pour accéder au dossier privé, ou `/formulaire` pour commencer un questionnaire vierge. Vérifiez qu’un navigateur déconnecté arrive sur **Espace privé** avant d’utiliser le projet avec le profil réel.
 
 | Variable | Contenu |
 | --- | --- |
@@ -58,3 +58,7 @@ Le test du cas personnel s’exécute lorsque `private-profile.json` est présen
 - `src/lib/dvf.ts` — extrait public DGFiP/data.gouv.fr, licence ouverte 2.0.
 - `src/app/api` — connexion, exports et transmission.
 - `FORMULES.md` — paramètres, calculs, hypothèses et limites.
+
+## Formulaire en accès direct
+
+Ouvrez `/formulaire` sur le domaine du projet. Cette page démarre sur « Bien & financement » avec un dossier vierge. Les simulations, le brouillon facultatif et les exports JSON, CSV et PDF fonctionnent dans le navigateur. Les envois Web3Forms et le profil prérempli sont accessibles dans l’espace privé à la racine du site.

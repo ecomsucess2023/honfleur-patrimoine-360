@@ -31,8 +31,11 @@ test("Build Next.js · accès privé, session et exports HTTP",async(t)=>{
     catch(error){if(attempt===59)throw error;await new Promise(resolve=>setTimeout(resolve,100));}
   }
   const questionnaire=await get("/formulaire");
-  assert.equal(questionnaire.status,307);
-  assert.match(questionnaire.headers.get("location")??"",/acces\?retour=formulaire/);
+  assert.equal(questionnaire.status,200);
+  const publicForm=await questionnaire.text();
+  assert.match(publicForm,/<h1>Bien &amp; financement<\/h1>/);
+  assert.ok(!publicForm.includes(marker));
+  assert.doesNotMatch(publicForm,/Session privée|Envoyer les réponses/);
   const guest=await get("/");
   assert.equal(guest.status,307);
   assert.ok(!((await guest.text()).includes(marker)));
@@ -53,7 +56,7 @@ test("Build Next.js · accès privé, session et exports HTTP",async(t)=>{
   assert.match(responseCookie,/samesite=strict/i);
   const cookie=responseCookie.split(";")[0];
   assert.equal((await get("/api/session",cookie)).status,204);
-  assert.match((await get("/formulaire",cookie)).headers.get("location")??"",/#property$/);
+  assert.ok(!(await (await get("/formulaire",cookie)).text()).includes(marker));
   const home=await get("/",cookie);
   assert.equal(home.status,200);
   assert.match(home.headers.get("cache-control")??"",/no-store/);

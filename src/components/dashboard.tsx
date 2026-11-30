@@ -33,15 +33,17 @@ type Page=typeof pages[number]["id"];
 const steps:Page[]=["property","history","tax","market","sale","rent","risks","calendar","invest","strategy","report"];
 const draftKey="honfleur.private.audit.v1", themeKey="honfleur.theme.v1";
 
-export function Dashboard({initial,profileMissing}:{initial:Audit;profileMissing:boolean}) {
+export function Dashboard({initial,profileMissing,publicForm=false}:{initial:Audit;profileMissing:boolean;publicForm?:boolean}) {
+  const storageKey=publicForm?"honfleur.public.audit.v1":draftKey;
+  const firstPage=publicForm?"property":"overview";
   const form=useForm<Audit>({defaultValues:initial});
   const watched=useWatch({control:form.control});
   const audit=useMemo(()=>({data:watched.data??{},tables:{...initial.tables,...watched.tables}} as Audit),[watched,initial.tables]);
-  const [page,setPage]=useState<Page>("overview"),[scenario,setScenario]=useState<Case>("Central"),[dark,setDark]=useState(false);
+  const [page,setPage]=useState<Page>(firstPage),[scenario,setScenario]=useState<Case>("Central"),[dark,setDark]=useState(false);
   const [saving,setSaving]=useState(false),[draftReady,setDraftReady]=useState(false),[drawer,setDrawer]=useState(false),[draftMessage,setDraftMessage]=useState("");
   useEffect(()=>{
     setDark(localStorage.getItem(themeKey)==="dark");
-    const saved=localStorage.getItem(draftKey);
+    const saved=localStorage.getItem(storageKey);
     if(saved) {
       try {
         const parsed=auditSchema.safeParse(JSON.parse(saved));
@@ -51,11 +53,11 @@ export function Dashboard({initial,profileMissing}:{initial:Audit;profileMissing
     }
     function sync(){
       const hash=window.location.hash.slice(1);
-      setPage(pages.find(item=>item.id===hash)?.id??"overview");
+      setPage(pages.find(item=>item.id===hash)?.id??firstPage);
     }
     sync(); window.addEventListener("hashchange",sync);setDraftReady(true);
     return ()=>window.removeEventListener("hashchange",sync);
-  },[form]);
+  },[form,firstPage,storageKey]);
   useEffect(()=>{
     if(!draftReady) return;
     document.documentElement.dataset.theme=dark?"dark":"light";
@@ -65,15 +67,15 @@ export function Dashboard({initial,profileMissing}:{initial:Audit;profileMissing
     if(!draftReady||!saving) return;
     const timer=window.setTimeout(()=>{
       try {
-        if(validAudit(audit)) localStorage.setItem(draftKey,JSON.stringify(audit));
+        if(validAudit(audit)) localStorage.setItem(storageKey,JSON.stringify(audit));
         else setDraftMessage("Corrigez les champs signalés pour mettre à jour le brouillon.");
       } catch {setDraftMessage("Stockage du navigateur indisponible ou saturé.");}
     },350);
     return ()=>window.clearTimeout(timer);
-  },[audit,saving,draftReady]);
+  },[audit,saving,draftReady,storageKey]);
   const navigate=(id:Page)=>{
     setPage(id);setDrawer(false);
-    history.pushState(null,"",id==="overview"?location.pathname:"#"+id);
+    history.pushState(null,"",id===firstPage?location.pathname:"#"+id);
     window.scrollTo({top:0,behavior:"instant"});
   };
   const pageInfo=pages.find(item=>item.id===page)!;
@@ -92,19 +94,19 @@ export function Dashboard({initial,profileMissing}:{initial:Audit;profileMissing
         <p>{group.name}</p>{group.items.map(item=><button type="button" key={item.id} onClick={()=>navigate(item.id)} aria-current={item.id===page?"page":undefined}>
           <item.icon size={17} strokeWidth={1.8}/><span>{item.title}</span>
         </button>)}</div>)}</nav>
-      <div className="sidebar-bottom"><LockKeyhole size={15}/><span>Espace privé</span><form action="/api/session" method="post">
+      {!publicForm&&<div className="sidebar-bottom"><LockKeyhole size={15}/><span>Espace privé</span><form action="/api/session" method="post">
         <input type="hidden" name="action" value="logout"/><button type="submit" aria-label="Se déconnecter" title="Se déconnecter"><LogOut size={17}/></button>
-      </form></div>
+      </form></div>}
     </aside>
     <div className="workspace">
       <header className="topbar no-print">
         <div><Button variant="quiet" className="mobile-menu" aria-label={drawer?"Fermer le menu":"Ouvrir le menu"} onClick={()=>setDrawer(!drawer)}>{drawer?<X size={21}/>:<Menu size={21}/>}</Button>
           <span className="crumb">Mon patrimoine <span>/</span> <strong>{pageInfo.title}</strong></span></div>
-        <div className="actions"><span className="session"><i/>Session privée</span><Button variant="quiet" className="icon-button" aria-label={dark?"Activer le mode clair":"Activer le mode sombre"} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</Button></div>
+        <div className="actions">{!publicForm&&<span className="session"><i/>Session privée</span>}<Button variant="quiet" className="icon-button" aria-label={dark?"Activer le mode clair":"Activer le mode sombre"} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</Button></div>
       </header>
       <main className="content">
         {page!=="overview"&&<div className="page-title"><div><p className="eyebrow">{menu.find(group=>group.items.some(item=>item.id===page))?.name}</p>
-          <h1>{pageInfo.title}</h1><p>{pageInfo.desc}</p></div>{currentStep>=0&&<div className="actions no-print"><span className="pill">Étape {currentStep+1} / {steps.length}</span>{page!=="report"&&<Button onClick={()=>navigate("report")}>Vérifier et envoyer</Button>}</div>}</div>}
+          <h1>{pageInfo.title}</h1><p>{pageInfo.desc}</p></div>{currentStep>=0&&<div className="actions no-print"><span className="pill">Étape {currentStep+1} / {steps.length}</span>{page!=="report"&&<Button onClick={()=>navigate("report")}>{publicForm?"Voir le rapport":"Vérifier et envoyer"}</Button>}</div>}</div>}
         {profileMissing&&<p className="notice">Le profil prérempli est absent ou invalide. Configurez la variable privée du serveur pour charger les données.</p>}
         {page==="overview"&&<>
           <section className="hero">
@@ -143,17 +145,17 @@ export function Dashboard({initial,profileMissing}:{initial:Audit;profileMissing
         {page==="calendar"&&<Calendar audit={audit} scenario={scenario} onScenario={setScenario}/>}
         {page==="invest"&&<Reinvestment audit={audit}/>}
         {page==="strategy"&&<Strategy audit={audit} scenario={scenario} onScenario={setScenario}/>}
-        {page==="report"&&<Report audit={audit} initial={initial} scenario={scenario} onScenario={setScenario}/>}
+        {page==="report"&&<Report publicForm={publicForm} audit={audit} initial={initial} scenario={scenario} onScenario={setScenario}/>}
         {currentStep>=0&&<div className="step-actions no-print">
           {currentStep>0&&<Button onClick={()=>navigate(steps[currentStep-1])}>Étape précédente</Button>}
           {currentStep<steps.length-1&&<Button variant="primary" onClick={()=>navigate(steps[currentStep+1])}>Étape suivante</Button>}
         </div>}
         <footer className="footer no-print"><label className="check"><input type="checkbox" checked={saving} onChange={e=>{
           setSaving(e.target.checked);
-          if(!e.target.checked) localStorage.removeItem(draftKey);
+          if(!e.target.checked) localStorage.removeItem(storageKey);
         }}/> Conserver le brouillon sur cet appareil</label>
-          <div className="actions"><Button variant="quiet" onClick={()=>{setSaving(false);localStorage.removeItem(draftKey);setDraftMessage("Brouillon supprimé de cet appareil.");}}>Supprimer le brouillon</Button>
-            <Button variant="quiet" onClick={()=>{if(window.confirm("Réinitialiser les réponses et supprimer le brouillon local ?")){setSaving(false);localStorage.removeItem(draftKey);form.reset(initial);setDraftMessage("Données réinitialisées.");}}}>Réinitialiser</Button></div>
+          <div className="actions"><Button variant="quiet" onClick={()=>{setSaving(false);localStorage.removeItem(storageKey);setDraftMessage("Brouillon supprimé de cet appareil.");}}>Supprimer le brouillon</Button>
+            <Button variant="quiet" onClick={()=>{if(window.confirm("Réinitialiser les réponses et supprimer le brouillon local ?")){setSaving(false);localStorage.removeItem(storageKey);form.reset(initial);setDraftMessage("Données réinitialisées.");}}}>Réinitialiser</Button></div>
           {draftMessage&&<p role="status">{draftMessage}</p>}
         </footer>
       </main>
